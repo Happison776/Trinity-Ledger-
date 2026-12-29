@@ -1,0 +1,53 @@
+<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TrinityLedger - Shared</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial;background:#f4f6fb}
+header{background:#1a237e;color:#fff;padding:16px;text-align:center}header h1{margin:0;font-size:22px}header p{margin:4px 0 0;opacity:.8;font-size:13px}
+.tabs{display:flex;background:#fff}.tabs button{flex:1;padding:12px;border:0;background:#fff;font-weight:700}.tabs button.on{background:#1a237e;color:#fff}
+.wrap{padding:14px;max-width:520px;margin:auto}.card{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 2px 8px #0001}
+input,select{width:100%;padding:12px;margin:6px 0;border:1px solid #ddd;border-radius:8px;font-size:16px}
+button.btn{width:100%;padding:13px;border:0;border-radius:10px;background:#1a237e;color:#fff;font-weight:800;font-size:16px}
+.row{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #eee}.bal{font-size:34px;text-align:center;font-weight:900;color:#1a237e}
+.small{font-size:12px;color:#666;text-align:center}.green{color:#0a7a42}.red{color:#c62828}.big{font-size:20px;font-weight:800}
+.grid{display:flex;gap:10px}.grid .card{flex:1;text-align:center}
+</style></head><body>
+<header><h1>🔱 TrinityLedger</h1><p>Shared • Partners see same numbers</p></header>
+<div class="tabs"><button id="t0" class="on" onclick="show(0)">Dashboard</button><button id="t1" onclick="show(1)">Ledger</button><button id="t2" onclick="show(2)">Fees</button></div>
+<div class="wrap">
+<div id="p0">
+<div class="card"><div class="small">TOTAL BALANCE</div><div class="bal" id="bal">$0</div><div class="small" id="sums">In $0 • Out $0</div></div>
+<div class="grid"><div class="card"><div class="small">TOTAL IN</div><div class="big green" id="tin">$0</div></div><div class="card"><div class="small">TOTAL OUT</div><div class="big red" id="tout">$0</div></div></div>
+<div class="card"><h3>By Partner</h3><div id="bywho"></div></div>
+<div class="card"><h3>Fees Owed</h3><div id="feeOwed"></div></div>
+</div>
+<div id="p1" style="display:none">
+<div class="card"><h3>Add Money</h3>
+<select id="type"><option value="In">In (+)</option><option value="Out">Out (-)</option></select>
+<input id="who" placeholder="Who? e.g. Happison"><input id="forw" placeholder="For what? e.g. Rent"><input id="amt" type="number" placeholder="Amount $">
+<button class="btn" onclick="addLed()">Save to Shared Sheet</button><p class="small" id="msg1"></p></div>
+<div class="card"><h3>Recent</h3><div id="list"></div></div>
+</div>
+<div id="p2" style="display:none">
+<div class="card"><h3>Add Member Fee</h3>
+<input id="fname" placeholder="Member name"><input id="ffee" type="number" placeholder="Fee $"><input id="fpaid" type="number" placeholder="Paid $">
+<button class="btn" onclick="addFee()">Save Fee</button><p class="small" id="msg2"></p></div>
+<div class="card"><h3>Fees</h3><div id="fees"></div></div>
+</div>
+</div>
+<script>
+const API="https://script.google.com/macros/s/AKfycbyKZCrUCh_yCvcm7B3d_f2u6_CmECqsqjigK5zLCZq6hfxixUtn__6n5SOBLhV9Ps954w/exec";
+function show(n){[0,1,2].forEach(i=>{document.getElementById('p'+i).style.display=i==n?'block':'none';document.getElementById('t'+i).className=i==n?'on':'';});}
+async function load(){try{let r=await fetch(API);let j=await r.json();
+let inn=0,outt=0,html="",by={};
+(j.led||[]).slice().reverse().forEach(x=>{let a=Number(x[3]||0);if(x[0]=="In")inn+=a;else outt+=a;by[x[1]]=(by[x[1]]||0)+(x[0]=="In"?a:-a);html+=`<div class="row"><span>${x[0]} • ${x[1]} • ${x[2]}</span><b class="${x[0]=='In'?'green':'red'}">${x[0]=='In'?'+':'-'}$${a}</b></div>`;});
+document.getElementById('bal').textContent="$"+(inn-outt);document.getElementById('sums').textContent=`In $${inn} • Out $${outt}`;
+document.getElementById('tin').textContent="$"+inn;document.getElementById('tout').textContent="$"+outt;
+document.getElementById('list').innerHTML=html||"No entries yet";
+let bw="";for(let k in by)bw+=`<div class="row"><span>${k}</span><b>$${by[k]}</b></div>`;document.getElementById('bywho').innerHTML=bw||"No data";
+let fh="",ow="";(j.fees||[]).forEach(f=>{fh+=`<div class="row"><span>${f[0]}</span><span>Fee $${f[1]} • Paid $${f[2]} • <b>Bal $${f[3]}</b></span></div>`;ow+=`<div class="row"><span>${f[0]}</span><b class="red">$${f[3]} owed</b></div>`;});
+document.getElementById('fees').innerHTML=fh||"No fees yet";document.getElementById('feeOwed').innerHTML=ow||"All paid ✅";
+}catch(e){document.getElementById('msg1').textContent="Loading... check Anyone access in Deploy";}}
+async function post(d,msg){document.getElementById(msg).textContent="Saving...";await fetch(API,{method:"POST",body:JSON.stringify(d)});document.getElementById(msg).textContent="Saved ✅";setTimeout(load,1000);}
+function addLed(){let amt=Number(document.getElementById('amt').value);if(!amt)return alert("Enter amount");post({kind:"led",type:document.getElementById('type').value,who:document.getElementById('who').value||"Partner",forw:document.getElementById('forw').value||"-",amt:amt},"msg1");}
+function addFee(){let f=Number(document.getElementById('ffee').value),p=Number(document.getElementById('fpaid').value||0);if(!f)return alert("Enter fee");post({kind:"fee",name:document.getElementById('fname').value||"Member",fee:f,paid:p},"msg2");}
+load();setInterval(load,5000);
+</script></body></html>
